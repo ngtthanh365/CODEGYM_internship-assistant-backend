@@ -1,0 +1,26 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Khoá bí mật & cấu hình máy cá nhân
+.env
+.env.local
+!.env.example
+
+# Dữ liệu nội bộ (tuyệt đối không đưa sổ tay thật lên repo public)
+data/
+*.pdf
+*.docx
+*.xlsx
+
+# Database cục bộ & log
+*.db
+*.sqlite3
+*.log
+
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
