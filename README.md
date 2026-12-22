@@ -90,3 +90,24 @@ Backend API for the Internship Q&A Assistant, built with FastAPI, TF-IDF, Postgr
 
 ## Bảo mật
 Repo Public: tuyệt đối không commit `.env`, API key, nội dung sổ tay thực tập hoặc dữ liệu cá nhân.
+
+## Hướng dẫn deploy (Sprint 1 — Bản khung)
+
+### 1. Database (Render PostgreSQL)
+- Tạo dịch vụ PostgreSQL trên Render (`internhub-qa-db`, database `internhub_qa`).
+- Tạo bảng `chunks` với các cột: `chunk_id` (PK), `title`, `page`, `content`[cite: 8, 14].
+- Kiểm tra kết nối/dữ liệu bằng pgAdmin qua **External Database URL** (bật SSL `Require`), không đưa chuỗi kết nối hay mật khẩu vào repo.
+
+### 2. Backend (Render Web Service — FastAPI)
+- Kết nối repo Backend, chọn nhánh `develop`.
+- Cấu hình biến môi trường trên Render Dashboard (không commit file `.env`):
+  - `DATABASE_URL`: dùng **Internal Database URL** của PostgreSQL trên Render.
+  - `LLM_API_KEY`: cấu hình khi bật luồng gọi LLM (giai đoạn ghép thật)[cite: 12, 13].
+- Lệnh khởi chạy tham khảo: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
+- Kiểm tra sau deploy: mở `/docs` hoặc gọi `POST /ask` (câu hợp lệ trả `200`, câu rỗng trả `422`)[cite: 12, 13].
+
+### 3. Frontend (Streamlit Community Cloud)
+- Kết nối repo Frontend, chọn nhánh `develop`, main file `app.py`.
+- Cấu hình Secrets:
+  - `BACKEND_BASE_URL`: URL HTTPS của Backend trên Render.
+- Kiểm tra sau deploy: mở link HTTPS trên trình duyệt/thiết bị khác, xác nhận mục thông tin kết nối trỏ đúng Backend và gửi thử câu hỏi[cite: 12, 15].
