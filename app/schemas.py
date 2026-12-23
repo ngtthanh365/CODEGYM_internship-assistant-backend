@@ -1,5 +1,6 @@
-"""Các schema Pydantic cho API POST /ask (đúng hợp đồng trong README)."""
+"""Các schema cho API POST /ask (đúng hợp đồng trong README)."""
 
+from dataclasses import dataclass
 from typing import List, Literal, Optional
 
 from pydantic import BaseModel, field_validator
@@ -43,3 +44,17 @@ class AskResponse(BaseModel):
     answer: str
     sources: List[SourceItem]
     request_id: str
+
+
+@dataclass(frozen=True)
+class RetrievedChunk:
+    """Một đoạn sổ tay do bước tìm kiếm TF-IDF trả về, dùng làm ngữ cảnh cho LLM.
+
+    Các trường khớp với bảng `chunks` trong PostgreSQL, thêm `score` (độ tương đồng).
+    """
+
+    chunk_id: str
+    title: str
+    page: int
+    content: str
+    score: float = 0.0
