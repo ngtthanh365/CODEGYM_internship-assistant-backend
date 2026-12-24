@@ -1,6 +1,7 @@
 """Đọc cấu hình từ biến môi trường (và file .env khi chạy trên máy cá nhân).
 
-Khóa API chỉ được đọc từ môi trường, tuyệt đối không ghi cứng trong mã nguồn.
+Khóa API và chuỗi kết nối DB chỉ được đọc từ môi trường, tuyệt đối không ghi
+cứng trong mã nguồn.
 """
 
 import os
@@ -18,11 +19,12 @@ DEFAULT_LLM_MODEL = "gemini-2.5-flash"
 
 @dataclass(frozen=True)
 class Settings:
-    """Cấu hình LLM của backend."""
+    """Cấu hình của backend (LLM và cơ sở dữ liệu)."""
 
     llm_provider: str
     llm_model: str
     llm_api_key: str
+    database_url: str
 
 
 def get_settings() -> Settings:
@@ -31,4 +33,5 @@ def get_settings() -> Settings:
         llm_provider=os.getenv("LLM_PROVIDER", DEFAULT_LLM_PROVIDER).strip().lower(),
         llm_model=os.getenv("LLM_MODEL", DEFAULT_LLM_MODEL).strip(),
         llm_api_key=os.getenv("LLM_API_KEY", "").strip(),
+        database_url=os.getenv("DATABASE_URL", "").strip(),
     )
