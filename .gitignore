@@ -24,3 +24,6 @@ data/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Script nạp dữ liệu nội bộ
+scripts/seed_chunks.py
