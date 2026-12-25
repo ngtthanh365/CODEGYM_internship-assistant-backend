@@ -1,6 +1,6 @@
 """Nghiệp vụ trả lời câu hỏi: tìm đoạn sổ tay (TF-IDF) rồi nhờ LLM viết câu trả lời.
 
-Luồng thật (NCL-04-CV-04): câu hỏi -> `search_chunks` -> `answer_with_chunks`.
+Luồng thật (NCL-04-CV-04): câu hỏi -> search_chunks -> answer_with_chunks.
 """
 
 from typing import Optional, Sequence
@@ -30,10 +30,11 @@ def answer_with_chunks(
     request_id: str,
     llm_client: Optional[LLMClient] = None,
 ) -> AskResponse:
-    """Nhờ LLM viết câu trả lời ngắn từ các đoạn đã tìm được, kèm nguồn.
+    """Nhờ LLM viết câu trả lời từ các đoạn đã tìm được, kèm nguồn.
 
-    - Không có đoạn nào: trả `no_information`, không gọi LLM.
-    - LLM lỗi: ném UpstreamUnavailableError để API trả HTTP 503.
+    - Không có đoạn nào: trả no_information, không gọi LLM.
+    - LLM từ chối: trả no_information, không gắn nguồn.
+    - LLM lỗi: API trả HTTP 503.
     """
     if not chunks:
         return AskResponse(
@@ -45,6 +46,15 @@ def answer_with_chunks(
 
     client = llm_client or build_llm_client()
     answer = client.generate(SYSTEM_PROMPT, build_user_prompt(question, chunks))
+
+    if answer.strip() == NO_INFORMATION_ANSWER:
+        return AskResponse(
+            status="no_information",
+            answer=NO_INFORMATION_ANSWER,
+            sources=[],
+            request_id=request_id,
+        )
+
     sources = [
         SourceItem(
             chunk_id=chunk.chunk_id,
@@ -54,6 +64,7 @@ def answer_with_chunks(
         )
         for chunk in chunks
     ]
+
     return AskResponse(
         status="answered",
         answer=answer,
