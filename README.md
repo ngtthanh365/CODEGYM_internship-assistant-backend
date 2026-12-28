@@ -140,6 +140,11 @@ Không có tham số. Khi chưa có dữ liệu: các số là `0`, `helpful_rat
 - Hai danh sách câu hỏi tối đa 20 mục mới nhất; `question` và `answer` cắt tối đa 300 ký tự.
 - Giá trị lưu trong cột `rating` của DB: `1` = Hữu ích, `0` = Chưa hữu ích, `NULL` = chưa đánh giá.
 
+## Ngưỡng điểm TF-IDF (`NCL-01-CN-003-CV-01`)
+
+- **Ngưỡng áp dụng:** `0.10`
+- **Lý do chọn:** Đo trên bộ 25 câu chuẩn (20 có đáp án / 5 ngoài sổ tay), `0.10` là mức cao nhất không từ chối nhầm câu có đáp án (`0/20`) và không lọc rớt đoạn đúng ở hạng 2–3 (từ `0.11` bắt đầu rớt đoạn đúng đạt `0.1031`, từ `0.12` bắt đầu từ chối nhầm câu có đáp án).
+
 ## Bảo mật
 Repo Public: tuyệt đối không commit `.env`, API key, nội dung sổ tay thực tập hoặc dữ liệu cá nhân.
 
