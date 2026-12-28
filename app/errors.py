@@ -14,10 +14,35 @@ UPSTREAM_UNAVAILABLE_MESSAGE = "Dịch vụ trả lời hiện tạm thời khô
 
 
 class UpstreamUnavailableError(Exception):
-    """Dịch vụ phụ thuộc (LLM API) lỗi hoặc chưa sẵn sàng.
+    """Dịch vụ phụ thuộc (LLM API, cơ sở dữ liệu) lỗi hoặc chưa sẵn sàng.
 
-    Chỉ chứa mô tả ngắn để ghi log, tuyệt đối không đưa khóa API vào đây.
+    Chỉ chứa mô tả ngắn để ghi log, tuyệt đối không đưa khóa API hay chuỗi
+    kết nối vào đây.
     """
+
+
+class ApiError(Exception):
+    """Lỗi nghiệp vụ có mã HTTP và mã lỗi riêng, trả JSON đúng hợp đồng."""
+
+    status_code = 400
+    code = "BAD_REQUEST"
+    message = "Yêu cầu không hợp lệ."
+
+
+class AnswerNotFoundError(ApiError):
+    """Không tìm thấy câu trả lời cần đánh giá (HTTP 404)."""
+
+    status_code = 404
+    code = "NOT_FOUND"
+    message = "Không tìm thấy câu trả lời cần đánh giá."
+
+
+class AlreadyRatedError(ApiError):
+    """Câu trả lời này đã được đánh giá rồi (HTTP 409)."""
+
+    status_code = 409
+    code = "ALREADY_RATED"
+    message = "Câu trả lời này đã được đánh giá."
 
 
 def _get_request_id(request: Request) -> str:
@@ -49,9 +74,9 @@ async def unhandled_exception_handler(
 async def upstream_unavailable_handler(
     request: Request, exc: UpstreamUnavailableError
 ) -> JSONResponse:
-    """Trả JSON 503 đúng hợp đồng khi LLM API tạm thời không dùng được."""
+    """Trả JSON 503 đúng hợp đồng khi LLM API hoặc DB tạm thời không dùng được."""
     request_id = _get_request_id(request)
-    logger.error("LLM không khả dụng, request_id=%s: %s", request_id, exc)
+    logger.error("Dịch vụ phụ thuộc không khả dụng, request_id=%s: %s", request_id, exc)
     return JSONResponse(
         status_code=503,
         content={
@@ -60,5 +85,16 @@ async def upstream_unavailable_handler(
                 "message": UPSTREAM_UNAVAILABLE_MESSAGE,
             },
             "request_id": request_id,
+        },
+    )
+
+
+async def api_error_handler(request: Request, exc: ApiError) -> JSONResponse:
+    """Trả JSON lỗi nghiệp vụ (404, 409, ...) cùng dạng với lỗi 500 và 503."""
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "detail": {"code": exc.code, "message": exc.message},
+            "request_id": _get_request_id(request),
         },
     )

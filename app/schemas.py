@@ -1,4 +1,4 @@
-"""Các schema cho API POST /ask (đúng hợp đồng trong README)."""
+"""Các schema cho API (đúng hợp đồng trong README)."""
 
 from dataclasses import dataclass
 from typing import List, Literal, Optional
@@ -44,6 +44,68 @@ class AskResponse(BaseModel):
     answer: str
     sources: List[SourceItem]
     request_id: str
+
+
+class FeedbackRequest(BaseModel):
+    """Đánh giá của người dùng cho một câu trả lời (POST /feedback)."""
+
+    request_id: str
+    rating: Literal["helpful", "not_helpful"]
+
+    @field_validator("request_id")
+    @classmethod
+    def validate_request_id(cls, value: str) -> str:
+        """Bỏ khoảng trắng hai đầu; request_id không được rỗng."""
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("request_id must not be empty")
+        return cleaned
+
+
+class FeedbackResponse(BaseModel):
+    """Kết quả khi lưu đánh giá thành công (HTTP 200)."""
+
+    status: Literal["saved"]
+    request_id: str
+
+
+class DailyCount(BaseModel):
+    """Số lượt hỏi trong một ngày (theo múi giờ Việt Nam)."""
+
+    date: str
+    count: int
+
+
+class NotHelpfulQuestion(BaseModel):
+    """Một câu hỏi bị đánh giá "Chưa hữu ích"."""
+
+    request_id: str
+    question: str
+    answer: str
+    created_at: str
+
+
+class UnansweredQuestion(BaseModel):
+    """Một câu hỏi hệ thống chưa trả lời được (status no_information)."""
+
+    request_id: str
+    question: str
+    created_at: str
+
+
+class StatsResponse(BaseModel):
+    """Số liệu sử dụng trả về cho trang thống kê (GET /stats)."""
+
+    total_questions: int
+    answered_count: int
+    no_information_count: int
+    rated_count: int
+    helpful_count: int
+    not_helpful_count: int
+    helpful_rate: float
+    questions_by_day: List[DailyCount]
+    not_helpful_questions: List[NotHelpfulQuestion]
+    unanswered_questions: List[UnansweredQuestion]
 
 
 @dataclass(frozen=True)

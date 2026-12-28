@@ -16,6 +16,7 @@ def stub_external_services(monkeypatch):
         "app.services.ask_service.search_chunks", lambda question: [FAKE_CHUNK]
     )
     monkeypatch.setattr("app.services.ask_service.build_llm_client", lambda: FakeLLM())
+    monkeypatch.setattr("app.routers.ask.record_ask", lambda *args, **kwargs: None)
     yield
     reset_retriever_cache()
 
