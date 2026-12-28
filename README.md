@@ -88,6 +88,58 @@ Backend API for the Internship Q&A Assistant, built with FastAPI, TF-IDF, Postgr
 }
 ~~~
 
+## Hợp đồng API Sprint 2: đánh giá và thống kê
+
+### `POST /feedback` (nút Hữu ích / Chưa hữu ích)
+
+- **Request:** `request_id` lấy từ response của `/ask`; `rating` là `"helpful"` hoặc `"not_helpful"`.
+~~~json
+{ "request_id": "server-generated-or-client-id", "rating": "helpful" }
+~~~
+- **`200 OK`:** `{ "status": "saved", "request_id": "..." }`
+- **`409 Conflict`** (câu trả lời này đã được đánh giá, mỗi câu chỉ được đánh giá 1 lần):
+~~~json
+{
+  "detail": { "code": "ALREADY_RATED", "message": "Câu trả lời này đã được đánh giá." },
+  "request_id": "..."
+}
+~~~
+- **`404 Not Found`** (không có câu trả lời tương ứng): `detail.code = "NOT_FOUND"`, cùng dạng với `409`.
+- **`422`**: thiếu trường, `rating` sai giá trị hoặc `request_id` rỗng (`detail` là mảng, mặc định FastAPI).
+- **`503`**: DB tạm lỗi (`UPSTREAM_UNAVAILABLE`, cùng dạng với `/ask`).
+
+### `GET /stats` (trang thống kê)
+
+Không có tham số. Khi chưa có dữ liệu: các số là `0`, `helpful_rate` là `0.0`, các danh sách là `[]` (không bao giờ là `null`).
+~~~json
+{
+  "total_questions": 7,
+  "answered_count": 5,
+  "no_information_count": 2,
+  "rated_count": 4,
+  "helpful_count": 3,
+  "not_helpful_count": 1,
+  "helpful_rate": 0.75,
+  "questions_by_day": [{ "date": "2026-12-31", "count": 7 }],
+  "not_helpful_questions": [
+    { "request_id": "...", "question": "...", "answer": "...", "created_at": "2026-12-31T03:00:00+00:00" }
+  ],
+  "unanswered_questions": [
+    { "request_id": "...", "question": "...", "created_at": "2026-12-31T03:05:00+00:00" }
+  ]
+}
+~~~
+
+**Công thức:**
+- `total_questions` = số lượt đã phản hồi = `answered_count` + `no_information_count` (không tính lượt `error`).
+- `rated_count` = `helpful_count` + `not_helpful_count`.
+- `helpful_rate` = `helpful_count / rated_count` (số từ 0 đến 1); bằng `0.0` khi `rated_count = 0`
+  (Frontend hiện "Chưa có đánh giá" thay vì "0%").
+- `unanswered_questions` = các lượt có `status = "no_information"`.
+- `questions_by_day`: tính theo múi giờ `Asia/Ho_Chi_Minh`, sắp xếp ngày cũ → mới, tối đa 30 ngày gần nhất, chỉ gồm ngày có dữ liệu.
+- Hai danh sách câu hỏi tối đa 20 mục mới nhất; `question` và `answer` cắt tối đa 300 ký tự.
+- Giá trị lưu trong cột `rating` của DB: `1` = Hữu ích, `0` = Chưa hữu ích, `NULL` = chưa đánh giá.
+
 ## Bảo mật
 Repo Public: tuyệt đối không commit `.env`, API key, nội dung sổ tay thực tập hoặc dữ liệu cá nhân.
 
