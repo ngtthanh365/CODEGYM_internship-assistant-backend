@@ -145,6 +145,27 @@ Không có tham số. Khi chưa có dữ liệu: các số là `0`, `helpful_rat
 - **Ngưỡng áp dụng:** `0.10`
 - **Lý do chọn:** Đo trên bộ 25 câu chuẩn (20 có đáp án / 5 ngoài sổ tay), `0.10` là mức cao nhất không từ chối nhầm câu có đáp án (`0/20`) và không lọc rớt đoạn đúng ở hạng 2–3 (từ `0.11` bắt đầu rớt đoạn đúng đạt `0.1031`, từ `0.12` bắt đầu từ chối nhầm câu có đáp án).
 
+## Quy tắc "không có thông tin" (`no_information`)
+
+### Mẫu response (`200 OK`)
+~~~json
+{
+  "status": "no_information",
+  "answer": "Mình chưa tìm thấy thông tin này trong sổ tay thực tập hiện có. Bạn nên hỏi trực tiếp mentor để được hỗ trợ.",
+  "sources": [],
+  "request_id": "server-generated-or-client-id"
+}
+~~~
+`answer` luôn là một câu cố định kèm gợi ý hỏi mentor. Frontend và lệnh đo nên dựa vào trường `status`, không so khớp nội dung chữ.
+
+### Khi nào trả `no_information`
+1. **Điểm tìm kiếm quá thấp:** điểm TF-IDF cao nhất (top-1) `< 0.10` (`MIN_SCORE` trong `app/services/retrieval.py`). Trường hợp này **không gọi LLM**.
+2. **Bảng `chunks` đang trống:** không có đoạn nào để tìm, cũng không gọi LLM.
+3. **LLM từ chối:** có đoạn đạt ngưỡng nhưng nội dung không đủ trả lời, LLM trả từ khóa `KHONG_CO_THONG_TIN` (hoặc tự viết câu từ chối ngắn). Backend chuẩn hóa lại thành `no_information` và bỏ `sources` để không hiển thị nguồn sai.
+
+Khi điểm top-1 `>= 0.10`, chỉ các đoạn có điểm `>= 0.10` (tối đa 3) được gửi cho LLM và hiển thị trong `sources`.
+Câu trả lời một phần (có thông tin rồi mới nói phần còn thiếu) vẫn là `answered`.
+
 ## Bảo mật
 Repo Public: tuyệt đối không commit `.env`, API key, nội dung sổ tay thực tập hoặc dữ liệu cá nhân.
 
