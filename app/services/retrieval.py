@@ -3,14 +3,19 @@
 Nạp các đoạn sổ tay từ bảng `chunks`, giữ bộ tìm kiếm trong bộ nhớ một thời
 gian ngắn (để không đọc DB mỗi câu hỏi) rồi trả về các đoạn liên quan nhất
 dưới dạng `RetrievedChunk` cho bước gọi LLM.
+
+Quy tắc "không có thông tin" (NCL-01-CN-003, ngưỡng do Dev 4 đo và chốt):
+- Điểm cao nhất (top-1) < MIN_SCORE: không trả đoạn nào -> /ask trả ngay
+  `no_information`, không gọi LLM.
+- Điểm cao nhất >= MIN_SCORE: chỉ giữ các đoạn có điểm >= MIN_SCORE (tối đa 3).
 """
 
 import logging
 import threading
 import time
-from typing import List, Optional, Tuple
+from typing import List, Optional, Sequence, Tuple
 
-import psycopg2 
+import psycopg2
 
 from app.db.connection import get_connection
 from app.errors import UpstreamUnavailableError
@@ -26,9 +31,10 @@ logger = logging.getLogger(__name__)
 # Sau khoảng thời gian này, lần hỏi kế tiếp sẽ đọc lại DB (để nhận dữ liệu mới
 # khi Dev 3 nạp lại sổ tay mà không cần khởi động lại server).
 CACHE_TTL_SECONDS = 300.0
-# Chỉ giữ các đoạn có độ tương đồng lớn hơn ngưỡng này. Ngưỡng chuẩn để quyết
-# định `no_information` sẽ chỉnh ở Sprint 2 (NCL-01-CN-003).
-MIN_SCORE = 0.0
+# Ngưỡng điểm TF-IDF để coi là "có thông tin". Chốt từ kết quả đo trên 25 câu
+# chuẩn: không từ chối nhầm câu có đáp án và giữ được đoạn đúng ở hạng 2-3.
+# Muốn đổi ngưỡng phải đo lại bằng bộ câu hỏi chuẩn và ghi lý do vào README.
+MIN_SCORE = 0.10
 
 _cache_lock = threading.Lock()
 # (bộ tìm kiếm hoặc None nếu bảng rỗng, thời điểm nạp)
@@ -75,17 +81,16 @@ def _get_retriever() -> Optional[TfidfRetriever]:
         return retriever
 
 
-def search_chunks(question: str, top_k: int = TOP_K) -> List[RetrievedChunk]:
-    """Tìm tối đa top_k đoạn sổ tay liên quan nhất tới câu hỏi.
+def search_with_scores(question: str, top_k: int = TOP_K) -> List[RetrievedChunk]:
+    """Tìm tối đa top_k đoạn gần nhất, KHÔNG lọc theo ngưỡng (kể cả điểm thấp).
 
-    Trả danh sách rỗng nếu không có đoạn nào liên quan. DB lỗi thì ném
-    UpstreamUnavailableError.
+    Dùng để quan sát điểm khi chọn ngưỡng; luồng trả lời dùng `search_chunks`.
+    DB lỗi thì ném UpstreamUnavailableError.
     """
     retriever = _get_retriever()
     if retriever is None:
         return []
 
-    results = retriever.search(question, top_k=top_k)
     return [
         RetrievedChunk(
             chunk_id=item["chunk_id"],
@@ -94,6 +99,33 @@ def search_chunks(question: str, top_k: int = TOP_K) -> List[RetrievedChunk]:
             content=item["content"],
             score=item["score"],
         )
-        for item in results
-        if item["score"] > MIN_SCORE
+        for item in retriever.search(question, top_k=top_k)
     ]
+
+
+def filter_by_threshold(
+    chunks: Sequence[RetrievedChunk], min_score: Optional[float] = None
+) -> List[RetrievedChunk]:
+    """Áp quy tắc ngưỡng: top-1 dưới ngưỡng thì bỏ hết, ngược lại giữ đoạn >= ngưỡng."""
+    threshold = MIN_SCORE if min_score is None else min_score
+    if not chunks or max(chunk.score for chunk in chunks) < threshold:
+        return []
+    return [chunk for chunk in chunks if chunk.score >= threshold]
+
+
+def search_chunks(question: str, top_k: int = TOP_K) -> List[RetrievedChunk]:
+    """Tìm các đoạn sổ tay đủ liên quan tới câu hỏi (điểm >= MIN_SCORE).
+
+    Trả danh sách rỗng nghĩa là "không có thông tin". DB lỗi thì ném
+    UpstreamUnavailableError.
+    """
+    candidates = search_with_scores(question, top_k=top_k)
+    kept = filter_by_threshold(candidates)
+    if candidates and not kept:
+        # Chỉ ghi điểm số, không ghi nội dung câu hỏi (tránh lộ dữ liệu người dùng).
+        logger.info(
+            "Điểm cao nhất %.4f thấp hơn ngưỡng %.2f, trả về không có thông tin",
+            max(chunk.score for chunk in candidates),
+            MIN_SCORE,
+        )
+    return kept
